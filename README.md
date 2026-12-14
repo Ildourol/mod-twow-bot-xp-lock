@@ -186,3 +186,7 @@ CREATE TABLE IF NOT EXISTS `bot_xp_locks` (
 ## License
 
 This project is licensed under the same open-source terms as the Turtle WoW vMaNGOS ecosystem.
+
+## Database Setup (VMaNGOS)
+
+`Database.AutoUpdate.Enabled = 1` in `mangosd.conf` does **not** auto-import this module's SQL files. Import `data/sql/character/*.sql` into your `characters` database manually before starting `mangosd`.
