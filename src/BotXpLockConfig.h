@@ -29,7 +29,7 @@ private:
     bool m_allowCustomCap = true;
     bool m_clampAltSyncDing = true;
     bool m_notifyOnLock = true;
-    bool m_debug = true;
+    bool m_debug = false;
 };
 
 #define sBotXpLockConfig BotXpLockConfig::Instance()

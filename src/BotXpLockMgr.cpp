@@ -18,6 +18,31 @@
 #include "PlayerbotAIStorage.h"
 #endif
 
+namespace
+{
+    bool IsSenderAllowedToManageBot(Player* sender, uint32 botGuid)
+    {
+        if (!sender)
+            return false;
+
+        // GMs/moderators may target arbitrary bots regardless of PartyOnly.
+        if (sender->GetSession() && sender->GetSession()->GetSecurity() >= SEC_MODERATOR)
+            return true;
+
+        // With PartyOnly disabled, players may manage any friendly bot they target or own.
+        if (!sBotXpLockConfig.IsPartyOnly())
+            return true;
+
+        Group* group = sender->GetGroup();
+        return group && group->IsMember(ObjectGuid(HIGHGUID_PLAYER, botGuid));
+    }
+
+    bool IsSenderAdmin(Player* sender)
+    {
+        return sender && sender->GetSession() && sender->GetSession()->GetSecurity() >= SEC_ADMINISTRATOR;
+    }
+}
+
 void BotXpLockMgr::Initialize()
 {
     // Ensure table exists in tw_char
@@ -787,7 +812,7 @@ void BotXpLockMgr::HandleAddonMessage(Player* sender, std::string const& payload
 
             if (botGuid > 0)
             {
-                if (sBotXpLockConfig.IsPartyOnly() && (!sender->GetGroup() || !sender->GetGroup()->IsMember(ObjectGuid(HIGHGUID_PLAYER, botGuid))))
+                if (!IsSenderAllowedToManageBot(sender, botGuid))
                 {
                     ChatHandler(sender).SendSysMessage("|cffff2020[BotXpLock] You can only lock XP for bots in your party.|r");
                     return;
@@ -825,7 +850,7 @@ void BotXpLockMgr::HandleAddonMessage(Player* sender, std::string const& payload
 
             if (botGuid > 0)
             {
-                if (sBotXpLockConfig.IsPartyOnly() && (!sender->GetGroup() || !sender->GetGroup()->IsMember(ObjectGuid(HIGHGUID_PLAYER, botGuid))))
+                if (!IsSenderAllowedToManageBot(sender, botGuid))
                 {
                     ChatHandler(sender).SendSysMessage("|cffff2020[BotXpLock] You can only unlock XP for bots in your party.|r");
                     return;
@@ -865,7 +890,7 @@ void BotXpLockMgr::HandleAddonMessage(Player* sender, std::string const& payload
 
             if (botGuid > 0)
             {
-                if (sBotXpLockConfig.IsPartyOnly() && (!sender->GetGroup() || !sender->GetGroup()->IsMember(ObjectGuid(HIGHGUID_PLAYER, botGuid))))
+                if (!IsSenderAllowedToManageBot(sender, botGuid))
                 {
                     ChatHandler(sender).SendSysMessage("|cffff2020[BotXpLock] You can only set XP rates for bots in your party.|r");
                     return;
@@ -903,7 +928,7 @@ void BotXpLockMgr::HandleAddonMessage(Player* sender, std::string const& payload
 
             if (botGuid > 0)
             {
-                if (sBotXpLockConfig.IsPartyOnly() && (!sender->GetGroup() || !sender->GetGroup()->IsMember(ObjectGuid(HIGHGUID_PLAYER, botGuid))))
+                if (!IsSenderAllowedToManageBot(sender, botGuid))
                 {
                     ChatHandler(sender).SendSysMessage("|cffff2020[BotXpLock] You can only toggle XP for bots in your party.|r");
                     return;
@@ -951,6 +976,12 @@ void BotXpLockMgr::HandleAddonMessage(Player* sender, std::string const& payload
 
             if (botGuid > 0)
             {
+                if (!IsSenderAllowedToManageBot(sender, botGuid))
+                {
+                    ChatHandler(sender).SendSysMessage("|cffff2020[BotXpLock] You can only delete XP settings for bots in your party.|r");
+                    return;
+                }
+
                 std::string feedback;
                 DeleteLock(botGuid, sender->GetGUIDLow(), &feedback);
 
@@ -984,6 +1015,21 @@ void BotXpLockMgr::HandleCommand(ChatHandler* handler, Player* sender, std::stri
     std::string subCmd;
     ss >> subCmd;
     std::transform(subCmd.begin(), subCmd.end(), subCmd.begin(), ::tolower);
+
+    if (subCmd == "reload")
+    {
+        if (!IsSenderAdmin(sender))
+        {
+            handler->SendSysMessage("|cffff2020[BotXpLock] You do not have permission to reload the module configuration.|r");
+            return;
+        }
+
+        sBotXpLockConfig.Load();
+        sBotXpLockMgr.Initialize();
+        sBotXpLockMgr.LoadFromDB();
+        handler->SendSysMessage("|cff00ff00[BotXpLock]|r Configuration and database locks reloaded.");
+        return;
+    }
 
     if (subCmd == "list")
     {
@@ -1089,6 +1135,12 @@ void BotXpLockMgr::HandleCommand(ChatHandler* handler, Player* sender, std::stri
             return;
         }
 
+        if (!IsSenderAllowedToManageBot(sender, botGuid))
+        {
+            handler->SendSysMessage("|cffff2020[BotXpLock]|r You can only toggle XP for bots in your party.");
+            return;
+        }
+
         bool currentlyLocked = false;
         {
             std::lock_guard<std::mutex> lock(m_mutex);
@@ -1163,6 +1215,12 @@ void BotXpLockMgr::HandleCommand(ChatHandler* handler, Player* sender, std::stri
             capLvl = 0;
         }
 
+        if (!IsSenderAllowedToManageBot(sender, botGuid))
+        {
+            handler->SendSysMessage("|cffff2020[BotXpLock]|r You can only lock XP for bots in your party.");
+            return;
+        }
+
         std::string feedback;
         SetLock(botGuid, true, capLvl, sender->GetGUIDLow(), &feedback);
 
@@ -1187,6 +1245,12 @@ void BotXpLockMgr::HandleCommand(ChatHandler* handler, Player* sender, std::stri
             return;
         }
 
+        if (!IsSenderAllowedToManageBot(sender, botGuid))
+        {
+            handler->SendSysMessage("|cffff2020[BotXpLock]|r You can only unlock XP for bots in your party.");
+            return;
+        }
+
         std::string feedback;
         SetLock(botGuid, false, 0, sender->GetGUIDLow(), &feedback);
 
@@ -1208,6 +1272,12 @@ void BotXpLockMgr::HandleCommand(ChatHandler* handler, Player* sender, std::stri
         if (!ResolveBot(sender, botArg, botGuid, botName, botLvl, botPlayer) || botGuid == 0)
         {
             handler->SendSysMessage("|cffff2020Error:|r Target a bot or specify GUID/name (e.g. .botxplock delete <guid|name>).");
+            return;
+        }
+
+        if (!IsSenderAllowedToManageBot(sender, botGuid))
+        {
+            handler->SendSysMessage("|cffff2020[BotXpLock]|r You can only delete XP settings for bots in your party.");
             return;
         }
 
@@ -1259,6 +1329,12 @@ void BotXpLockMgr::HandleCommand(ChatHandler* handler, Player* sender, std::stri
             return;
         }
 
+        if (!IsSenderAllowedToManageBot(sender, botGuid))
+        {
+            handler->SendSysMessage("|cffff2020[BotXpLock]|r You can only set XP rates for bots in your party.");
+            return;
+        }
+
         std::string feedback;
         SetRate(botGuid, rateArg, sender->GetGUIDLow(), &feedback);
 
@@ -1277,6 +1353,7 @@ void BotXpLockMgr::HandleCommand(ChatHandler* handler, Player* sender, std::stri
         handler->SendSysMessage(" .botxplock rate [guid|name] <mult> - Set individual XP rate (e.g. 0.5, 2.0)");
         handler->SendSysMessage(" .botxplock delete [guid|name]    - Remove bot from database and reset XP");
         handler->SendSysMessage(" .botxplock list                    - List all configured bots");
+        handler->SendSysMessage(" .botxplock reload                  - Reload config and database locks (Admin)");
         return;
     }
 

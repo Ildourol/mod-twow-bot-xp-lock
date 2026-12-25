@@ -45,7 +45,7 @@ BotXpLock.NotifyOnLock = 1
 #
 #    BotXpLock.Debug
 #        Description: Enable diagnostic debug logging for Bot XP Lock.
-#        Default:     1 (Enabled)
-#                     0 (Disabled)
+#        Default:     0 (Disabled)
+#                     1 (Enabled)
 #
 BotXpLock.Debug = 0

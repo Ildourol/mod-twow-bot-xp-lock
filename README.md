@@ -161,7 +161,7 @@ BotXpLock.ClampAltSyncDing = 1
 BotXpLock.NotifyOnLock = 1
 
 # Enable diagnostic debug logging for Bot XP Lock
-BotXpLock.Debug = 1
+BotXpLock.Debug = 0
 ```
 
 ---
