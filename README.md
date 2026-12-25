@@ -185,7 +185,7 @@ CREATE TABLE IF NOT EXISTS `bot_xp_locks` (
 
 ## License
 
-This project is licensed under the same open-source terms as the Turtle WoW vMaNGOS ecosystem.
+This project is licensed under the **GNU General Public License v2 or later (`GPL-2.0-or-later`)**, matching `Ildourol/core`. See [LICENSE](LICENSE) for the full text.
 
 ## Database Setup (VMaNGOS)
 
